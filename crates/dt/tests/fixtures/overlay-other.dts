@@ -1,0 +1,14 @@
+/dts-v1/;
+/plugin/;
+
+/* A non-felix dtbo overlay sharing the dtbo.img — its board-id does NOT match the base, so
+ * aospdiff must skip it and never merge it by mistake. */
+
+/ {
+	aospdiff,board-id = <0x0ce5>; /* some other board */
+	aospdiff,board-rev = <0x1>;
+};
+
+&gic {
+	vendor,other-board;
+};

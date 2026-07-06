@@ -1,0 +1,104 @@
+/dts-v1/;
+
+/* Synthetic felix/gs201-shaped AOSP base tree for aospdiff's hardware-free test suite. Built
+ * with `dtc -@` so __symbols__ survives. dt-bindings constants are written as raw numbers (no
+ * cpp include step) with the symbolic name in a comment — decoding those numbers back to names
+ * is exactly what `dt irq`/`dt gpio` does. Not a real felix dump; just the same shape. */
+
+/ {
+	compatible = "google,felix", "google,gs201";
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	/* Board metadata the dtbo.img overlays match against to auto-select (see overlay-*.dts). */
+	aospdiff,board-id = <0xfe11>; /* "felix" */
+	aospdiff,board-rev = <0x1>;
+
+	soc: soc {
+		compatible = "simple-bus";
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		gic: interrupt-controller@10400000 {
+			compatible = "arm,gic-v3";
+			reg = <0x0 0x10400000 0x0 0x10000>;
+			#interrupt-cells = <3>;
+			interrupt-controller;
+		};
+
+		cmu_peric1: clock-controller@10800000 {
+			compatible = "google,gs201-cmu-peric1";
+			reg = <0x0 0x10800000 0x0 0x8000>;
+			#clock-cells = <1>;
+		};
+
+		/* The big AOSP-style clock controller: one node, thousands of ids. The mainline
+		 * side has no equivalent — M9 flags refs into this as NeedsReview. */
+		clock_controller: clock-controller@0 {
+			compatible = "google,gs201-clock";
+			reg = <0x0 0x0 0x0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		gpa9: gpio@10d10000 {
+			compatible = "google,gs201-pinctrl";
+			reg = <0x0 0x10d10000 0x0 0x100>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			interrupt-controller;
+			#interrupt-cells = <2>;
+		};
+
+		pinctrl: pinctrl@10d50000 {
+			compatible = "google,gs201-pinctrl";
+			reg = <0x0 0x10d50000 0x0 0x1000>;
+
+			hsi2c13_bus: hsi2c13-bus-pins {
+				samsung,pins = "gpp23-0", "gpp23-1";
+			};
+		};
+
+		hsi2c_13: hsi2c@10d60000 {
+			compatible = "google,gs201-hsi2c", "samsung,exynos5-hsi2c";
+			reg = <0x0 0x10d60000 0x0 0x1000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			interrupts = <0 695 4>; /* GIC_SPI 695 IRQ_TYPE_LEVEL_HIGH */
+			interrupt-parent = <&gic>;
+			clocks = <&cmu_peric1 6>, <&cmu_peric1 7>; /* PCLK_6, IPCLK_6 */
+			clock-names = "pclk", "ipclk";
+			pinctrl-names = "default";
+			pinctrl-0 = <&hsi2c13_bus>;
+			samsung,clk-from-cmu;
+
+			max77759: max77759@66 {
+				compatible = "maxim,max77759";
+				reg = <0x66>;
+				interrupt-parent = <&gpa9>;
+				interrupts = <4 8>; /* gpa9 line 4, IRQ_TYPE_LEVEL_LOW */
+
+				max77759_gpio: max77759-gpio {
+					compatible = "maxim,max77759-gpio";
+					gpio-controller;
+					#gpio-cells = <2>;
+				};
+			};
+		};
+
+		/* Consumes a clock off the big AOSP clock-controller (no per-CMU mainline
+		 * equivalent) — M9 must flag this id as NeedsReview, not fabricate a mapping. */
+		dummy_clk_consumer: dummy@20000000 {
+			compatible = "google,dummy";
+			reg = <0x0 0x20000000 0x0 0x100>;
+			clocks = <&clock_controller 0x589>;
+			clock-names = "gate";
+		};
+	};
+
+	/* A consumer of the MAX77759 in-switch GPIO: line 5, GPIO_ACTIVE_LOW. */
+	usb_switch: usb-switch {
+		compatible = "google,usb-switch";
+		switch-gpios = <&max77759_gpio 5 1>; /* line 5, GPIO_ACTIVE_LOW */
+	};
+};

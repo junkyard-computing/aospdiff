@@ -1,0 +1,45 @@
+/dts-v1/;
+
+/* Synthetic mainline-style gs201/felix tree — the *target* side of the diff. Built with
+ * `dtc -@`. Same silicon as aosp-base.dts but modelled the mainline way: the hsi2c node matches
+ * by reg base (0x10d60000) yet is missing pinctrl, has a different clock id, and lacks the USI /
+ * vendor props — exactly the "what mainline needs" to-do that `dt node` surfaces. */
+
+/ {
+	compatible = "google,felix", "google,gs201";
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	soc: soc {
+		compatible = "simple-bus";
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		gic: interrupt-controller@10400000 {
+			compatible = "arm,gic-v3";
+			reg = <0x0 0x10400000 0x0 0x10000>;
+			#interrupt-cells = <3>;
+			interrupt-controller;
+		};
+
+		/* Mainline per-CMU controller (different compatible than AOSP's). */
+		cmu_peric1: clock-controller@10800000 {
+			compatible = "google,gs101-cmu-peric1";
+			reg = <0x0 0x10800000 0x0 0x8000>;
+			#clock-cells = <1>;
+		};
+
+		hsi2c_13: hsi2c@10d60000 {
+			compatible = "samsung,exynos5-hsi2c";
+			reg = <0x0 0x10d60000 0x0 0x1000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			interrupts = <0 695 4>; /* GIC_SPI 695 IRQ_TYPE_LEVEL_HIGH — same */
+			interrupt-parent = <&gic>;
+			clocks = <&cmu_peric1 6>; /* only one clock, AOSP has two */
+			clock-names = "pclk";
+			/* missing: pinctrl-names/pinctrl-0, second clock, samsung,clk-from-cmu */
+		};
+	};
+};

@@ -1,0 +1,16 @@
+/dts-v1/;
+/plugin/;
+
+/* A felix dtbo overlay. Carries board metadata (id/rev) that aospdiff matches against the base
+ * to auto-select this blob out of the multi-blob dtbo.img. Targets the base hsi2c node by label
+ * so the fdtoverlay merge is meaningful (and the merged blob keeps __symbols__). */
+
+/ {
+	aospdiff,board-id = <0xfe11>; /* matches aosp-base */
+	aospdiff,board-rev = <0x1>;
+};
+
+&hsi2c_13 {
+	status = "okay";
+	vendor,overlay-applied;
+};
